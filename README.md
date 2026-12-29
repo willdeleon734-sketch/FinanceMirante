@@ -1,42 +1,69 @@
-# Mirante Montanha do Juan — Gestão Integrada V11
+# Mirante Montanha do Juan — Gestão Integrada V12
+Uma realização Estúdio Moryá.
 
-Aplicativo estático e independente, com 21 abas, reservas, despesas, ganhos, repasses, reembolsos e controles operacionais. Uma realização Estúdio Moryá.
+A V12 mantém as 21 abas e o backup JSON da V11. Agora os sócios usam apenas o link do site e uma chave compartilhada da equipe, sem conta nem token GitHub. Depois da primeira publicação da base, cada edição válida é salva no navegador e enviada automaticamente ao repositório de dados em aproximadamente um segundo (mais o tempo da conexão). A base é carregada ao entrar, receber foco e a cada minuto quando não há edição pendente ou formulário aberto.
 
-## 1. Publicar no GitHub Pages
-1. Crie um repositório para o **site** (por exemplo, `mirante-financeiro`).
-2. Descompacte o ZIP. Envie os arquivos que estão na raiz dele, incluindo `index.html`, para a raiz do repositório na branch `main`. Não é necessário instalar dependências.
-3. No GitHub, abra **Settings → Pages → Build and deployment → Source: Deploy from a branch**, escolha `main` e `/(root)` e salve.
-4. Abra o endereço HTTPS mostrado em Pages. O site funciona também sem conexão para edições locais após ser carregado, mas não foi configurado como PWA offline.
-5. Em **Opções de salvamento → Importar backup JSON**, importe o backup atual exportado da versão anterior. Se você ainda não tiver registros novos, use o arquivo PRIVADO de dados iniciais fornecido separadamente no chat. Não envie esse arquivo ao repositório do site.
+## A. Antes de atualizar
+1. No site V11, exporte o backup JSON atualizado para não perder registros.
+2. Na raiz do repositório público do site, substitua index.html e adicione config.js e sync-client.js deste pacote. Não publique o backup JSON de clientes.
+3. O site continua funcionando localmente enquanto o servidor não está configurado. Os PINs de interface 2501 e 0000 permanecem iguais.
 
-Documentação oficial: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
+## B. Configuração única pelo responsável
+Não é necessário instalar programas. Use o painel web do Cloudflare Workers como ponte entre o navegador e o GitHub. O responsável precisa de uma conta Cloudflare e GitHub; os sócios não precisam de nenhuma dessas contas.
 
-## 2. Salvamento local
-Cada edição salva automaticamente no armazenamento do navegador. O endereço do GitHub Pages tem seu próprio armazenamento; os registros da versão HTML local não aparecem automaticamente no novo endereço. Use o backup JSON para transferir os dados. O backup inclui recibos e todos os registros. O armazenamento local tem limites, especialmente para muitos recibos ou arquivos grandes.
+### 1. Prepare o GitHub
+- Crie ou reutilize um repositório **privado**, separado do repositório do site, com GitHub Pages desativado. Inicialize a branch com um README.
+- Em https://github.com/settings/personal-access-tokens/new crie um token fine-grained limitado exclusivamente ao repositório de dados (Contents: Read and write). Escolha um prazo e lembre-se de renovar.
+- Não cole o token no HTML, config.js, WhatsApp ou repositório. Se já o publicou, revogue-o e gere outro.
 
-## 3. Salvamento opcional no GitHub (cópia compartilhável)
-O site e o banco de dados devem ficar em **dois repositórios diferentes**. O repositório do site contém somente código; o repositório dos dados deve ser **privado** e não pode ter GitHub Pages habilitado.
+### 2. Crie o Worker
+- Acesse https://dash.cloudflare.com/ → Workers & Pages → Create application → Worker. Crie um Worker (por exemplo, mirante-sync).
+- No editor do Worker, substitua o código inicial pelo conteúdo de worker.mjs deste pacote e faça Deploy.
+- Em Worker → Settings → Variables and Secrets, adicione os campos abaixo e faça Deploy. Os dois primeiros devem ser do tipo **Secret**, não Text.
 
-1. Crie um repositório privado, por exemplo `mirante-dados`. Marque “Add a README file” para inicializar a branch `main`.
-2. Nas configurações da sua conta GitHub, abra **Developer settings → Personal access tokens → Fine-grained tokens**. Crie um token com prazo de validade e acesso **somente** ao repositório privado de dados. Em Repository permissions, escolha **Contents: Read and write**. A permissão de metadata é usada para verificar a privacidade do repositório. Não conceda acesso à conta ou aos demais repositórios. Não envie o token a ninguém.
-3. No site, abra **Opções de salvamento → Salvar / carregar no GitHub**. Use a senha ADM para editar. Informe seu usuário, o repositório privado e a branch, cole seu token e crie uma frase longa de criptografia (mínimo 12 caracteres). Guarde essa frase em um gerenciador de senhas; sem ela, não é possível recuperar a cópia remota. Não use as senhas curtas do aplicativo como frase de criptografia.
-4. Clique em **Conectar**. Se ainda não existir backup remoto, clique em **Salvar no GitHub**. A cópia fica no arquivo `mirante-dados.enc.json` no repositório privado, criptografada com AES-256-GCM e chave derivada por PBKDF2-SHA256 (600.000 iterações, salt e IV aleatórios).
-5. Em outro dispositivo, acesse o mesmo site e conecte usando um token autorizado e a mesma frase. Faça um backup local caso existam alterações e clique em **Carregar do GitHub**. Isso substitui os registros locais pela cópia remota; depois edite e salve no GitHub.
-6. Ao reabrir ou bloquear o acesso, conecte novamente: o token e a frase não são gravados no armazenamento, no ZIP nem no backup. Use **Desconectar** ao terminar.
+| Nome | Tipo | Valor |
+|---|---|---|
+| GITHUB_TOKEN | Secret | Token fine-grained do responsável |
+| TEAM_KEY | Secret | Chave forte aleatória compartilhada só com os sócios, pelo menos 16 caracteres (ideal 24 ou mais) |
+| GITHUB_OWNER | Text | Usuário ou organização que possui o repositório privado |
+| GITHUB_REPO | Text | Nome do repositório privado, sem URL |
+| GITHUB_BRANCH | Text | main (ou branch criada) |
+| SITE_ORIGIN | Text | Origem exata do site, ex.: https://seuusuario.github.io (SEM /nomedorepositorio, sem barra final) |
 
-O envio remoto é manual (não é uma colaboração simultânea). A edição local continua automática; clique em Salvar no GitHub para publicar a cópia de dados. Quando há divergência de versão, o envio é bloqueado; exporte primeiro os dados locais e carregue a última versão. Não há mesclagem automática. Não edite simultaneamente em vários dispositivos sem combinar os repasses.
+Se estiver usando domínio próprio, SITE_ORIGIN deve ser a origem desse domínio (https://...). Copie o endereço HTTPS do Worker, por exemplo https://mirante-sync.sua-conta.workers.dev. A raiz do Worker pode exibir rota inexistente, pois somente /sync está habilitada.
 
-GitHub mantém o histórico de commits; as cópias remotas são criptografadas, mas preserve o repositório privado. O limite implementado de arquivo criptografado é 12 MB; o limite do armazenamento local pode ser menor. A conexão requer HTTPS e internet. O aplicativo verifica que o repositório de dados é privado e não possui Pages. O token só é enviado ao domínio oficial api.github.com nas operações solicitadas.
+### 3. Configure o link do site
+No arquivo config.js, preencha a URL pública do Worker:
+```js
+window.MIRANTE_SYNC_URL = "https://mirante-sync.sua-conta.workers.dev";
+```
+Não adicione /sync ao endereço. Envie config.js atualizado ao repositório do site. Apenas index.html, config.js e sync-client.js são necessários no GitHub Pages. O worker.mjs é código do servidor, não precisa ficar no repositório do site.
 
-Documentação da API:
+### 4. Primeira publicação
+- Abra o site atualizado. Se necessário, importe o backup atual exportado da V11 antes de configurar a conexão.
+- Clique em Salvamento online, digite a TEAM_KEY e marque “Lembrar neste aparelho de confiança” se desejar.
+- Se a base online está vazia, clique em Salvar online agora para publicar os dados iniciais. O sistema não publica automaticamente uma base vazia na primeira conexão.
+- O servidor cria mirante-dados.json no repositório privado. É JSON normal, sem criptografia adicional de aplicação.
+- Se já havia backup V11 criptografado (mirante-dados.enc.json), recupere-o na V11 e exporte JSON, depois importe na V12. O V12 não substitui o arquivo criptografado antigo.
+- Em outro aparelho, abra o mesmo link, informe a chave da equipe uma única vez (se marcar lembrar) e confira a base.
+
+## Uso diário
+- As alterações são salvas localmente imediatamente. O painel mostra “Salvando online”, “Salvo online” ou alterações pendentes.
+- Não feche o navegador antes de ver a confirmação online.
+- Se não houver conexão, os registros permanecem locais; a sincronização tenta novamente periodicamente quando conectada.
+- Para atualizar manualmente: Salvamento online → Carregar versão online. Essa opção substitui a base local; exporte um backup previamente.
+- Se outra pessoa salvou antes, o sistema impede sobrescrever a revisão. Exporte o backup local, carregue a última versão e refaça as alterações que não foram enviadas. Não há mesclagem automática.
+- Desconectar remove a chave do navegador, mas mantém o cache local. Em aparelhos públicos não marque “Lembrar”.
+
+## Limites e segurança
+- O GitHub Pages por si só não consegue efetuar gravações remotas sem credencial. O Worker centraliza a credencial.
+- O arquivo JSON tem limite de 4 MB nesta implementação, incluindo recibos. O navegador também tem limites de armazenamento; exporte backups regularmente.
+- O token é armazenado como secret no Worker e jamais entregue ao navegador. A chave da equipe é necessária para ler e salvar. O JSON fica legível no repositório privado aos colaboradores autorizados. Não há criptografia adicional do JSON.
+- Os PINs antigos continuam sendo bloqueios de interface, não permissões verificadas pelo servidor. Qualquer pessoa com a chave de equipe pode ler e modificar toda a base via API. Não use esta versão como sistema de controle granular de acessos; a chave deve ficar somente com sócios confiáveis. Nomes de hóspedes e recibos também podem conter informações pessoais.
+- O repositório mantém o histórico de commits. Revogue/renove token e chave se vazarem. O Worker e GitHub têm limites de uso; consulte os planos e quotas vigentes.
+- Testes simulados com dois navegadores validaram importação, primeiro envio, leitura, salvamento, bloqueio de conflito e recuperação. A conta Cloudflare, o Worker real e o repositório do usuário não foram configurados ou testados nesta entrega.
+
+Documentação:
+- https://developers.cloudflare.com/workers/configuration/secrets/
 - https://docs.github.com/en/rest/repos/contents
-- https://docs.github.com/en/rest/git/blobs
-- https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/creating-a-personal-access-token
-
-## 4. Segurança e privacidade
-- Os PINs 0000 (reservas) e 2501 (administração) são bloqueios de interface, não autenticação de servidor. O código de um site estático é visível; não servem como controle de acesso a uma base compartilhada.
-- O ZIP não contém registros financeiros reais nem hóspedes cadastrados. Importe-os localmente, de forma privada.
-- Dados locais e backups JSON baixados não são criptografados. Guarde-os em local seguro; não os envie ao repositório público.
-- A criptografia protege as cópias remotas, mas não transforma o aplicativo estático em sistema multiusuário com permissões individuais. Só opere em um navegador e dispositivo confiáveis.
-- Nunca publique um token ou a frase de criptografia. Se um token for divulgado, revogue-o imediatamente no GitHub.
-- Testes locais simulados validaram o salvamento, recuperação, criptografia, conflito e recusa de repositório público. Não houve um teste real com sua conta nem publicação do site.
+- https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
